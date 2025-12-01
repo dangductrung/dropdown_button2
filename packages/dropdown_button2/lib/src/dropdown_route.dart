@@ -22,6 +22,7 @@ class _DropdownRoute<T> extends PopupRoute<_DropdownRouteResult<T>> {
     required this.inputDecorationPadding,
     required this.searchData,
     this.dropdownSeparator,
+    required this.limitItems,
   })  : barrierColor = barrierCoversButton ? barrierColor : null,
         _altBarrierColor = barrierColor;
 
@@ -41,6 +42,7 @@ class _DropdownRoute<T> extends PopupRoute<_DropdownRouteResult<T>> {
   final EdgeInsets? inputDecorationPadding;
   final DropdownSearchData<T>? searchData;
   final DropdownSeparator<T>? dropdownSeparator;
+  final int? limitItems;
 
   @override
   Duration get transitionDuration => _kDropdownMenuDuration;
@@ -91,6 +93,7 @@ class _DropdownRoute<T> extends PopupRoute<_DropdownRouteResult<T>> {
                   capturedThemes: capturedThemes,
                   style: style,
                   enableFeedback: enableFeedback,
+                  limitItems: limitItems,
                 );
                 return barrierCoversButton
                     ? routePage
@@ -267,6 +270,7 @@ class _DropdownRoutePage<T> extends StatefulWidget {
     required this.capturedThemes,
     this.style,
     required this.enableFeedback,
+    required this.limitItems,
   });
 
   final _DropdownRoute<T> route;
@@ -278,6 +282,7 @@ class _DropdownRoutePage<T> extends StatefulWidget {
   final CapturedThemes capturedThemes;
   final TextStyle? style;
   final bool enableFeedback;
+  final int? limitItems;
 
   @override
   State<_DropdownRoutePage<T>> createState() => _DropdownRoutePageState<T>();
@@ -323,6 +328,7 @@ class _DropdownRoutePageState<T> extends State<_DropdownRoutePage<T>> {
       constraints: widget.constraints,
       mediaQueryPadding: widget.mediaQueryPadding,
       enableFeedback: widget.enableFeedback,
+      limitItems: widget.limitItems,
     );
 
     return MediaQuery.removePadding(
@@ -340,6 +346,7 @@ class _DropdownRoutePageState<T> extends State<_DropdownRoutePage<T>> {
               buttonRect: widget.buttonRect,
               availableHeight: widget.constraints.maxHeight,
               mediaQueryPadding: widget.mediaQueryPadding,
+              limitItems: widget.limitItems,
             ),
             child: widget.capturedThemes.wrap(menu),
           );
@@ -356,6 +363,7 @@ class _DropdownMenuRouteLayout<T> extends SingleChildLayoutDelegate {
     required this.availableHeight,
     required this.mediaQueryPadding,
     required this.textDirection,
+    required this.limitItems,
   });
 
   final _DropdownRoute<T> route;
@@ -363,6 +371,7 @@ class _DropdownMenuRouteLayout<T> extends SingleChildLayoutDelegate {
   final double availableHeight;
   final EdgeInsets mediaQueryPadding;
   final TextDirection? textDirection;
+  final int? limitItems;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {

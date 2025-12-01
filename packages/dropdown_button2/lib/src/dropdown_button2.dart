@@ -120,6 +120,7 @@ class DropdownButton2<T> extends StatefulWidget {
     this.barrierColor,
     this.barrierLabel,
     this.openDropdownListenable,
+    this.limitItems,
     // When adding new arguments, consider adding similar arguments to
     // DropdownButtonFormField.
   })  : assert(
@@ -161,6 +162,7 @@ class DropdownButton2<T> extends StatefulWidget {
     required this.barrierLabel,
     required this.openDropdownListenable,
     required InputDecoration inputDecoration,
+    required this.limitItems,
     required bool isEmpty,
     required bool hasError,
   })  : underline = null,
@@ -203,6 +205,8 @@ class DropdownButton2<T> extends StatefulWidget {
   /// if it is non-null. If [disabledHint] is null, then [hint] will be displayed
   /// if it is non-null.
   final ValueListenable<T?>? valueListenable;
+
+  final int? limitItems;
 
   /// A [ValueListenable] that represents a list of the currently selected [DropdownItem]s.
   /// It holds a list of type `List<T>`, where `T` represents the type of [DropdownItem]'s value.
@@ -680,6 +684,7 @@ class _DropdownButton2State<T> extends State<DropdownButton2<T>> with WidgetsBin
       inputDecorationPadding: _getInputDecorationPadding(),
       searchData: _searchData,
       dropdownSeparator: separator,
+      limitItems: widget.limitItems,
     );
 
     _isMenuOpen.value = true;
@@ -1052,6 +1057,7 @@ class DropdownButtonFormField2<T> extends FormField<T> {
     Color? barrierColor,
     String? barrierLabel,
     Listenable? openDropdownListenable,
+    int? limitItems,
   })  : assert(
           valueListenable == null || multiValueListenable == null,
           'Only one of valueListenable or multiValueListenable can be used.',
@@ -1100,6 +1106,7 @@ class DropdownButtonFormField2<T> extends FormField<T> {
               skipTraversal: true,
               child: DropdownButtonHideUnderline(
                 child: DropdownButton2<T>._formField(
+                  limitItems: limitItems,
                   items: items,
                   selectedItemBuilder: selectedItemBuilder,
                   valueListenable: valueListenable,

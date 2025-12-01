@@ -22,6 +22,7 @@ class _DropdownMenu<T> extends StatefulWidget {
     required this.constraints,
     required this.mediaQueryPadding,
     required this.enableFeedback,
+    required this.limitItems,
   });
 
   final _DropdownRoute<T> route;
@@ -31,7 +32,7 @@ class _DropdownMenu<T> extends StatefulWidget {
   final BoxConstraints constraints;
   final EdgeInsets mediaQueryPadding;
   final bool enableFeedback;
-
+  final int? limitItems;
   @override
   _DropdownMenuState<T> createState() => _DropdownMenuState<T>();
 }
@@ -59,9 +60,12 @@ class _DropdownMenuState<T> extends State<_DropdownMenu<T>> {
         enableFeedback: widget.enableFeedback,
       );
 
+  int limit = 0;
+
   @override
   void initState() {
     super.initState();
+
     // We need to hold these animations as state because of their curve
     // direction. When the route's animation reverses, if we were to recreate
     // the CurvedAnimation objects in build, we'd lose
@@ -78,10 +82,13 @@ class _DropdownMenuState<T> extends State<_DropdownMenu<T>> {
     );
     //If searchController is null, then it'll perform as a normal dropdown
     //and search functions will not be executed.
+    limit = widget.limitItems ?? items.length;
+
     final searchController = searchData?.searchController;
+
     if (searchController == null) {
       _children = <Widget>[
-        for (int index = 0; index < items.length; ++index) dropdownItemButton(index),
+        for (int index = 0; index < limit; ++index) dropdownItemButton(index),
       ];
     } else {
       _searchMatchFn = searchData?.searchMatchFn ?? _defaultSearchMatchFn();
@@ -99,7 +106,7 @@ class _DropdownMenuState<T> extends State<_DropdownMenu<T>> {
   List<Widget> _getSearchItems() {
     final String currentSearch = searchData!.searchController!.text;
     return <Widget>[
-      for (int index = 0; index < items.length; ++index)
+      for (int index = 0; index < limit; ++index)
         if (_searchMatchFn(items[index], currentSearch)) dropdownItemButton(index),
     ];
   }
