@@ -40,8 +40,7 @@ typedef SearchMatchFn<T> = bool Function(
   String searchValue,
 );
 
-SearchMatchFn<T> _defaultSearchMatchFn<T>() => (DropdownItem<T> item, String searchValue) =>
-    item.value.toString().toLowerCase().contains(searchValue.toLowerCase());
+SearchMatchFn<T> _defaultSearchMatchFn<T>() => (DropdownItem<T> item, String searchValue) => item.value.toString().toLowerCase().contains(searchValue.toLowerCase());
 
 class _DropdownMenuPainter extends CustomPainter {
   _DropdownMenuPainter({
@@ -189,30 +188,24 @@ class _DropdownItemButtonState<T> extends State<_DropdownItemButton<T>> {
     final double unit = 0.5 / (widget.route.items.length + 1.5);
     final double start = _clampDouble(menuCurveEnd + (widget.itemIndex + 1) * unit, 0.0, 1.0);
     final double end = _clampDouble(start + 1.5 * unit, 0.0, 1.0);
-    final CurvedAnimation opacity =
-        CurvedAnimation(parent: widget.route.animation!, curve: Interval(start, end));
+    final CurvedAnimation opacity = CurvedAnimation(parent: widget.route.animation!, curve: Interval(start, end));
 
     Widget child = Container(
       padding: (menuItemStyle.padding ?? _kMenuItemPadding).resolve(widget.textDirection),
-      height: menuItemStyle.customHeights == null
-          ? menuItemStyle.height
-          : menuItemStyle.customHeights![widget.itemIndex],
+      height: menuItemStyle.customHeights == null ? menuItemStyle.height : menuItemStyle.customHeights![widget.itemIndex],
       child: widget.route.items[widget.itemIndex],
     );
     // An [InkWell] is added to the item only if it is enabled
     // isNoSelectedItem to avoid first item highlight when no item selected
     if (dropdownItem.enabled) {
-      final bool isSelectedItem =
-          !widget.route.isNoSelectedItem && widget.itemIndex == widget.route.selectedIndex;
+      final bool isSelectedItem = !widget.route.isNoSelectedItem && widget.itemIndex == widget.route.selectedIndex;
       child = InkWell(
         autofocus: isSelectedItem,
         enableFeedback: widget.enableFeedback,
         onTap: _handleOnTap,
         onFocusChange: _handleFocusChange,
         overlayColor: menuItemStyle.overlayColor,
-        child: isSelectedItem
-            ? menuItemStyle.selectedMenuItemBuilder?.call(context, child) ?? child
-            : child,
+        child: isSelectedItem ? menuItemStyle.selectedMenuItemBuilder?.call(context, child) ?? child : child,
       );
     }
     child = FadeTransition(opacity: opacity, child: child);
@@ -235,6 +228,7 @@ class _DropdownMenu<T> extends StatefulWidget {
     required this.constraints,
     required this.mediaQueryPadding,
     required this.enableFeedback,
+    required this.limitItems,
   });
 
   final _DropdownRoute<T> route;
@@ -243,6 +237,7 @@ class _DropdownMenu<T> extends StatefulWidget {
   final BoxConstraints constraints;
   final EdgeInsets mediaQueryPadding;
   final bool enableFeedback;
+  final int? limitItems;
 
   @override
   _DropdownMenuState<T> createState() => _DropdownMenuState<T>();
@@ -253,10 +248,13 @@ class _DropdownMenuState<T> extends State<_DropdownMenu<T>> {
   late CurvedAnimation _resize;
   late List<Widget> _children;
   late SearchMatchFn<T> _searchMatchFn;
+  late int limitItems;
 
   DropdownStyleData get dropdownStyle => widget.route.dropdownStyle;
 
   DropdownSearchData<T>? get searchData => widget.route.searchData;
+
+  int get limit => widget.limitItems ?? widget.route.items.length;
 
   @override
   void initState() {
@@ -279,7 +277,7 @@ class _DropdownMenuState<T> extends State<_DropdownMenu<T>> {
     //and search functions will not be executed.
     if (searchData?.searchController == null) {
       _children = <Widget>[
-        for (int index = 0; index < widget.route.items.length; ++index)
+        for (int index = 0; index < limit; ++index)
           _DropdownItemButton<T>(
             route: widget.route,
             textDirection: widget.textDirection,
@@ -305,19 +303,22 @@ class _DropdownMenuState<T> extends State<_DropdownMenu<T>> {
 
   List<Widget> _getSearchItems() {
     final String currentSearch = searchData!.searchController!.text;
-    return <Widget>[
-      for (int index = 0; index < widget.route.items.length; ++index)
-        if (_searchMatchFn(widget.route.items[index].item!, currentSearch))
-          _DropdownItemButton<T>(
-            route: widget.route,
-            textDirection: widget.textDirection,
-            buttonRect: widget.buttonRect,
-            constraints: widget.constraints,
-            mediaQueryPadding: widget.mediaQueryPadding,
-            itemIndex: index,
-            enableFeedback: widget.enableFeedback,
-          ),
-    ];
+    List<_DropdownItemButton<T>> items = [];
+    for (int index = 0; index < widget.route.items.length; ++index) {
+      if (_searchMatchFn(widget.route.items[index].item!, currentSearch)) {
+        items.add(_DropdownItemButton<T>(
+          route: widget.route,
+          textDirection: widget.textDirection,
+          buttonRect: widget.buttonRect,
+          constraints: widget.constraints,
+          mediaQueryPadding: widget.mediaQueryPadding,
+          itemIndex: index,
+          enableFeedback: widget.enableFeedback,
+        ));
+      }
+    }
+
+    return items.take(limit).toList();
   }
 
   @override
@@ -405,11 +406,8 @@ class _DropdownMenuState<T> extends State<_DropdownMenu<T>> {
           label: localizations.popupMenuLabel,
           child: ClipRRect(
             //Prevent scrollbar, ripple effect & items from going beyond border boundaries when scrolling.
-            clipBehavior:
-                dropdownStyle.decoration?.borderRadius != null ? Clip.antiAlias : Clip.none,
-            borderRadius:
-                dropdownStyle.decoration?.borderRadius?.resolve(Directionality.of(context)) ??
-                    BorderRadius.zero,
+            clipBehavior: dropdownStyle.decoration?.borderRadius != null ? Clip.antiAlias : Clip.none,
+            borderRadius: dropdownStyle.decoration?.borderRadius?.resolve(Directionality.of(context)) ?? BorderRadius.zero,
             child: Material(
               type: MaterialType.transparency,
               textStyle: route.style,
@@ -591,8 +589,8 @@ class _DropdownRoute<T> extends PopupRoute<_DropdownRouteResult<T>> {
     required this.dropdownStyle,
     required this.menuItemStyle,
     required this.searchData,
-  }) : itemHeights =
-            menuItemStyle.customHeights ?? List<double>.filled(items.length, menuItemStyle.height);
+    required this.limitItems,
+  }) : itemHeights = menuItemStyle.customHeights ?? List<double>.filled(items.length, menuItemStyle.height);
 
   final List<_MenuItem<T>> items;
   final ValueNotifier<Rect?> buttonRect;
@@ -607,6 +605,7 @@ class _DropdownRoute<T> extends PopupRoute<_DropdownRouteResult<T>> {
 
   final List<double> itemHeights;
   ScrollController? scrollController;
+  final int? limitItems;
 
   @override
   Duration get transitionDuration => _kDropdownMenuDuration;
@@ -621,8 +620,7 @@ class _DropdownRoute<T> extends PopupRoute<_DropdownRouteResult<T>> {
   final String? barrierLabel;
 
   @override
-  Widget buildPage(
-      BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
     return LayoutBuilder(
       builder: (BuildContext ctx, BoxConstraints constraints) {
         //Exclude BottomInset from maxHeight to avoid overlapping menu items
@@ -630,10 +628,8 @@ class _DropdownRoute<T> extends PopupRoute<_DropdownRouteResult<T>> {
         //This will ensure menu is drawn in the actual available height.
         // TODO(Ahmed): use paddingOf/paddingOf [flutter>=v3.10.0].
         final MediaQueryData mediaQuery = MediaQuery.of(ctx);
-        final BoxConstraints actualConstraints =
-            constraints.copyWith(maxHeight: constraints.maxHeight - mediaQuery.viewInsets.bottom);
-        final EdgeInsets mediaQueryPadding =
-            dropdownStyle.useSafeArea ? mediaQuery.padding : EdgeInsets.zero;
+        final BoxConstraints actualConstraints = constraints.copyWith(maxHeight: constraints.maxHeight - mediaQuery.viewInsets.bottom);
+        final EdgeInsets mediaQueryPadding = dropdownStyle.useSafeArea ? mediaQuery.padding : EdgeInsets.zero;
         return ValueListenableBuilder<Rect?>(
           valueListenable: buttonRect,
           builder: (BuildContext context, Rect? rect, _) {
@@ -646,6 +642,7 @@ class _DropdownRoute<T> extends PopupRoute<_DropdownRouteResult<T>> {
               capturedThemes: capturedThemes,
               style: style,
               enableFeedback: enableFeedback,
+              limitItems: limitItems,
             );
           },
         );
@@ -663,8 +660,7 @@ class _DropdownRoute<T> extends PopupRoute<_DropdownRouteResult<T>> {
     double offset = paddingTop;
     if (items.isNotEmpty && index > 0) {
       assert(items.length == itemHeights.length);
-      offset +=
-          itemHeights.sublist(0, index).reduce((double total, double height) => total + height);
+      offset += itemHeights.sublist(0, index).reduce((double total, double height) => total + height);
     }
     return offset;
   }
@@ -697,9 +693,7 @@ class _DropdownRoute<T> extends PopupRoute<_DropdownRouteResult<T>> {
     final double menuHeight = math.min(maxHeight, actualMenuHeight);
 
     // The computed top and bottom of the menu
-    double menuTop = dropdownStyle.isOverButton
-        ? buttonRect.top - dropdownStyle.offset.dy
-        : buttonRect.bottom - dropdownStyle.offset.dy;
+    double menuTop = dropdownStyle.isOverButton ? buttonRect.top - dropdownStyle.offset.dy : buttonRect.bottom - dropdownStyle.offset.dy;
     double menuBottom = menuTop + menuHeight;
 
     // If the computed top or bottom of the menu are outside of the range
@@ -726,12 +720,9 @@ class _DropdownRoute<T> extends PopupRoute<_DropdownRouteResult<T>> {
       final double actualMenuNetHeight = actualMenuHeight - innerWidgetHeight;
       // The offset should be zero if the selected item is in view at the beginning
       // of the menu. Otherwise, the scroll offset should center the item if possible.
-      final double paddingTop = dropdownStyle.padding != null
-          ? dropdownStyle.padding!.resolve(null).top
-          : kMaterialListPadding.top;
+      final double paddingTop = dropdownStyle.padding != null ? dropdownStyle.padding!.resolve(null).top : kMaterialListPadding.top;
       final double selectedItemOffset = getItemOffset(index, paddingTop);
-      scrollOffset = math.max(
-          0.0, selectedItemOffset - (menuNetHeight / 2) + (itemHeights[selectedIndex] / 2));
+      scrollOffset = math.max(0.0, selectedItemOffset - (menuNetHeight / 2) + (itemHeights[selectedIndex] / 2));
       // If the selected item's scroll offset is greater than the maximum scroll offset,
       // set it instead to the maximum allowed scroll offset.
       final double maxScrollOffset = actualMenuNetHeight - menuNetHeight;
@@ -769,6 +760,7 @@ class _DropdownRoutePage<T> extends StatelessWidget {
     required this.capturedThemes,
     this.style,
     required this.enableFeedback,
+    required this.limitItems,
   });
 
   final _DropdownRoute<T> route;
@@ -780,7 +772,7 @@ class _DropdownRoutePage<T> extends StatelessWidget {
   final CapturedThemes capturedThemes;
   final TextStyle? style;
   final bool enableFeedback;
-
+  final int? limitItems;
   @override
   Widget build(BuildContext context) {
     assert(debugCheckHasDirectionality(context));
@@ -809,6 +801,7 @@ class _DropdownRoutePage<T> extends StatelessWidget {
       constraints: constraints,
       mediaQueryPadding: mediaQueryPadding,
       enableFeedback: enableFeedback,
+      limitItems: limitItems,
     );
 
     return MediaQuery.removePadding(
@@ -988,6 +981,7 @@ class DropdownButton2<T> extends StatefulWidget {
     this.openWithLongPress = false,
     this.barrierDismissible = true,
     this.barrierColor,
+    this.limitItems,
     this.barrierLabel,
     // When adding new arguments, consider adding similar arguments to
     // DropdownButtonFormField.
@@ -1005,10 +999,7 @@ class DropdownButton2<T> extends StatefulWidget {
           'with the same value',
         ),
         assert(
-          menuItemStyleData.customHeights == null ||
-              items == null ||
-              items.isEmpty ||
-              menuItemStyleData.customHeights?.length == items.length,
+          menuItemStyleData.customHeights == null || items == null || items.isEmpty || menuItemStyleData.customHeights?.length == items.length,
           'customHeights list should have the same length of items list',
         ),
         _inputDecoration = null,
@@ -1044,6 +1035,7 @@ class DropdownButton2<T> extends StatefulWidget {
     this.barrierLabel,
     required InputDecoration inputDecoration,
     required bool isEmpty,
+    this.limitItems,
     required bool isFocused,
   })  : assert(
           items == null ||
@@ -1059,10 +1051,7 @@ class DropdownButton2<T> extends StatefulWidget {
           'with the same value',
         ),
         assert(
-          menuItemStyleData.customHeights == null ||
-              items == null ||
-              items.isEmpty ||
-              menuItemStyleData.customHeights?.length == items.length,
+          menuItemStyleData.customHeights == null || items == null || items.isEmpty || menuItemStyleData.customHeights?.length == items.length,
           'customHeights list should have the same length of items list',
         ),
         _inputDecoration = inputDecoration,
@@ -1075,6 +1064,8 @@ class DropdownButton2<T> extends StatefulWidget {
   /// then the dropdown button will be disabled, i.e. its arrow will be
   /// displayed in grey and it will not respond to input.
   final List<DropdownItem<T>>? items;
+
+  int? limitItems;
 
   /// A builder to customize the dropdown buttons corresponding to the
   /// [DropdownItem]s in [items].
@@ -1321,10 +1312,7 @@ class DropdownButton2State<T> extends State<DropdownButton2<T>> with WidgetsBind
   void _updateSelectedIndex() {
     if (widget.items == null ||
         widget.items!.isEmpty ||
-        (widget.value == null &&
-            widget.items!
-                .where((DropdownItem<T> item) => item.enabled && item.value == widget.value)
-                .isEmpty)) {
+        (widget.value == null && widget.items!.where((DropdownItem<T> item) => item.enabled && item.value == widget.value).isEmpty)) {
       _selectedIndex = null;
       return;
     }
@@ -1357,22 +1345,17 @@ class DropdownButton2State<T> extends State<DropdownButton2<T>> with WidgetsBind
   Rect _getRect() {
     final TextDirection? textDirection = Directionality.maybeOf(context);
     const EdgeInsetsGeometry menuMargin = EdgeInsets.zero;
-    final NavigatorState navigator = Navigator.of(context,
-        rootNavigator: _dropdownStyle.isFullScreen ?? _dropdownStyle.useRootNavigator);
+    final NavigatorState navigator = Navigator.of(context, rootNavigator: _dropdownStyle.isFullScreen ?? _dropdownStyle.useRootNavigator);
 
     final RenderBox itemBox = context.findRenderObject()! as RenderBox;
-    final Rect itemRect =
-        itemBox.localToGlobal(Offset.zero, ancestor: navigator.context.findRenderObject()) &
-            itemBox.size;
+    final Rect itemRect = itemBox.localToGlobal(Offset.zero, ancestor: navigator.context.findRenderObject()) & itemBox.size;
 
     return menuMargin.resolve(textDirection).inflateRect(itemRect);
   }
 
   double _getMenuHorizontalPadding() {
     final double menuHorizontalPadding =
-        (_menuItemStyle.padding?.horizontal ?? _kMenuItemPadding.horizontal) +
-            (_dropdownStyle.padding?.horizontal ?? 0.0) +
-            (_dropdownStyle.scrollPadding?.horizontal ?? 0.0);
+        (_menuItemStyle.padding?.horizontal ?? _kMenuItemPadding.horizontal) + (_dropdownStyle.padding?.horizontal ?? 0.0) + (_dropdownStyle.scrollPadding?.horizontal ?? 0.0);
     return menuHorizontalPadding / 2;
   }
 
@@ -1399,8 +1382,7 @@ class DropdownButton2State<T> extends State<DropdownButton2<T>> with WidgetsBind
         ),
     ];
 
-    final NavigatorState navigator = Navigator.of(context,
-        rootNavigator: _dropdownStyle.isFullScreen ?? _dropdownStyle.useRootNavigator);
+    final NavigatorState navigator = Navigator.of(context, rootNavigator: _dropdownStyle.isFullScreen ?? _dropdownStyle.useRootNavigator);
     assert(_dropdownRoute == null);
     _rect.value = _getRect();
     _dropdownRoute = _DropdownRoute<T>(
@@ -1412,12 +1394,12 @@ class DropdownButton2State<T> extends State<DropdownButton2<T>> with WidgetsBind
       style: _textStyle!,
       barrierDismissible: widget.barrierDismissible,
       barrierColor: widget.barrierColor,
-      barrierLabel:
-          widget.barrierLabel ?? MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierLabel: widget.barrierLabel ?? MaterialLocalizations.of(context).modalBarrierDismissLabel,
       enableFeedback: widget.enableFeedback ?? true,
       dropdownStyle: _dropdownStyle,
       menuItemStyle: _menuItemStyle,
       searchData: _searchData,
+      limitItems: widget.limitItems,
     );
 
     _isMenuOpen.value = true;
@@ -1451,8 +1433,7 @@ class DropdownButton2State<T> extends State<DropdownButton2<T>> with WidgetsBind
   // would be clipped.
   double get _denseButtonHeight {
     final double textScaleFactor = MediaQuery.textScaleFactorOf(context);
-    final double fontSize =
-        _textStyle!.fontSize ?? Theme.of(context).textTheme.titleMedium!.fontSize!;
+    final double fontSize = _textStyle!.fontSize ?? Theme.of(context).textTheme.titleMedium!.fontSize!;
     final double scaledFontSize = textScaleFactor * fontSize;
     return math.max(scaledFontSize, math.max(_iconStyle.iconSize, _kDenseButtonHeight));
   }
@@ -1530,9 +1511,8 @@ class DropdownButton2State<T> extends State<DropdownButton2<T>> with WidgetsBind
     // We should explicitly type the items list to be a list of <Widget>,
     // otherwise, no explicit type adding items maybe trigger a crash/failure
     // when hint and selectedItemBuilder are provided.
-    final List<Widget> items = widget.selectedItemBuilder == null
-        ? (widget.items != null ? List<Widget>.of(widget.items!) : <Widget>[])
-        : List<Widget>.of(widget.selectedItemBuilder!(context));
+    final List<Widget> items =
+        widget.selectedItemBuilder == null ? (widget.items != null ? List<Widget>.of(widget.items!) : <Widget>[]) : List<Widget>.of(widget.selectedItemBuilder!(context));
 
     int? hintIndex;
     if (widget.hint != null || (!_enabled && widget.disabledHint != null)) {
@@ -1550,8 +1530,7 @@ class DropdownButton2State<T> extends State<DropdownButton2<T>> with WidgetsBind
       ));
     }
 
-    final EdgeInsetsGeometry padding =
-        ButtonTheme.of(context).alignedDropdown ? _kAlignedButtonPadding : _kUnalignedButtonPadding;
+    final EdgeInsetsGeometry padding = ButtonTheme.of(context).alignedDropdown ? _kAlignedButtonPadding : _kUnalignedButtonPadding;
 
     // If value is null (then _selectedIndex is null) then we
     // display the hint or nothing at all.
@@ -1564,9 +1543,7 @@ class DropdownButton2State<T> extends State<DropdownButton2<T>> with WidgetsBind
         //from the maximum width of menu items or the hint text (width of IndexedStack).
         //We need to add MenuHorizontalPadding so menu width adapts to max items width with padding properly
         padding: EdgeInsets.symmetric(
-          horizontal: _buttonStyle?.width == null && _dropdownStyle.width == null
-              ? _getMenuHorizontalPadding()
-              : 0.0,
+          horizontal: _buttonStyle?.width == null && _dropdownStyle.width == null ? _getMenuHorizontalPadding() : 0.0,
         ),
         child: IndexedStack(
           index: _selectedIndex ?? hintIndex,
@@ -1588,8 +1565,7 @@ class DropdownButton2State<T> extends State<DropdownButton2<T>> with WidgetsBind
       child: widget.customButton ??
           Container(
             decoration: _buttonStyle?.decoration?.copyWith(
-              boxShadow: _buttonStyle!.decoration!.boxShadow ??
-                  kElevationToShadow[_buttonStyle!.elevation ?? 0],
+              boxShadow: _buttonStyle!.decoration!.boxShadow ?? kElevationToShadow[_buttonStyle!.elevation ?? 0],
             ),
             padding: _buttonStyle?.padding ?? padding.resolve(Directionality.of(context)),
             height: _buttonStyle?.height ?? (widget.isDense ? _denseButtonHeight : null),
@@ -1738,6 +1714,7 @@ class DropdownButtonFormField2<T> extends FormField<T> {
     bool barrierDismissible = true,
     Color? barrierColor,
     String? barrierLabel,
+    int? limitItems,
   })  : assert(
           items == null ||
               items.isEmpty ||
@@ -1756,15 +1733,13 @@ class DropdownButtonFormField2<T> extends FormField<T> {
           initialValue: value,
           autovalidateMode: autovalidateMode ?? AutovalidateMode.disabled,
           builder: (FormFieldState<T> field) {
-            final _DropdownButtonFormFieldState<T> state =
-                field as _DropdownButtonFormFieldState<T>;
+            final _DropdownButtonFormFieldState<T> state = field as _DropdownButtonFormFieldState<T>;
             final InputDecoration decorationArg = _getInputDecoration(decoration, buttonStyleData);
             final InputDecoration effectiveDecoration = decorationArg.applyDefaults(
               Theme.of(field.context).inputDecorationTheme,
             );
 
-            final bool showSelectedItem = items != null &&
-                items.where((DropdownItem<T> item) => item.value == state.value).isNotEmpty;
+            final bool showSelectedItem = items != null && items.where((DropdownItem<T> item) => item.value == state.value).isNotEmpty;
             bool isHintOrDisabledHintAvailable() {
               final bool isDropdownDisabled = onChanged == null || (items == null || items.isEmpty);
               if (isDropdownDisabled) {
@@ -1813,6 +1788,7 @@ class DropdownButtonFormField2<T> extends FormField<T> {
                       inputDecoration: effectiveDecoration.copyWith(errorText: field.errorText),
                       isEmpty: isEmpty,
                       isFocused: Focus.of(context).hasFocus,
+                      limitItems: limitItems,
                     ),
                   );
                 },
@@ -1839,14 +1815,11 @@ class DropdownButtonFormField2<T> extends FormField<T> {
   /// set to the supplied `buttonStyleData.overlayColor` (if any) will be used.
   final InputDecoration decoration;
 
-  static InputDecoration _getInputDecoration(
-      InputDecoration? decoration, ButtonStyleData? buttonStyleData) {
+  static InputDecoration _getInputDecoration(InputDecoration? decoration, ButtonStyleData? buttonStyleData) {
     return decoration ??
         InputDecoration(
-          focusColor:
-              buttonStyleData?.overlayColor?.resolve(<MaterialState>{MaterialState.focused}),
-          hoverColor:
-              buttonStyleData?.overlayColor?.resolve(<MaterialState>{MaterialState.hovered}),
+          focusColor: buttonStyleData?.overlayColor?.resolve(<MaterialState>{MaterialState.focused}),
+          hoverColor: buttonStyleData?.overlayColor?.resolve(<MaterialState>{MaterialState.hovered}),
         );
   }
 
@@ -1858,8 +1831,7 @@ class _DropdownButtonFormFieldState<T> extends FormFieldState<T> {
   @override
   void didChange(T? value) {
     super.didChange(value);
-    final DropdownButtonFormField2<T> dropdownButtonFormField =
-        widget as DropdownButtonFormField2<T>;
+    final DropdownButtonFormField2<T> dropdownButtonFormField = widget as DropdownButtonFormField2<T>;
     assert(dropdownButtonFormField.onChanged != null);
     dropdownButtonFormField.onChanged!(value);
   }
