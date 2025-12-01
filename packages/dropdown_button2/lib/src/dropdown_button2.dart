@@ -299,6 +299,9 @@ class _DropdownMenuState<T> extends State<_DropdownMenu<T>> {
     final String currentSearch = searchData!.searchController!.text;
     List<_DropdownMenuItemButton<T>> items = [];
     for (int index = 0; index < widget.route.items.length; ++index) {
+      if (items.length >= limit) {
+        break;
+      }
       if (_searchMatchFn(widget.route.items[index].item!, currentSearch)) {
         items.add(_DropdownMenuItemButton<T>(
           route: widget.route,
